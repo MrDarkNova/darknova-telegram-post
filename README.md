@@ -1,9 +1,9 @@
 # Telegram about-me post
 
-Posts my about-me to my Telegram channel through my own bot. Text only, with three link buttons under it. There are two versions:
+Posts my about-me to my Telegram channel through my own bot: Unicode lettering, a terminal card, a stack table, a collapsible section, an optional picture on top and three coloured link buttons underneath. There are two versions:
 
-- **rich** (the default) is a Telegram rich message: a big title, divider lines, a bordered profile table, a collapsible section and a pull quote, all in monospace-style letters.
-- **classic** is the normal-formatting version: bold, italic, a bash code block, quotes, a spoiler. Use it if the rich one isn't accepted or doesn't show properly.
+- **rich** (the default) is a Telegram rich message: big title, terminal card, bordered stack table, collapsible section and a quote.
+- **classic** is the same content in normal formatting: code chips, a quote, a spoiler. Use it if the rich one isn't accepted or doesn't show properly.
 
 ## Run it
 
@@ -18,7 +18,7 @@ sh send.sh        # posts the rich version to the channel
 sh send.sh classic   # or: posts the classic version instead
 ```
 
-Already cloned it? Run `git pull` inside the folder to get the latest files. Your `config.env` is not touched.
+Already cloned it? Run `git pull` inside the folder to get the latest files. Your `config.env` is not touched. If git complains about local changes to the other files, `git checkout .` throws those changes away and then `git pull` works.
 
 `Posted to @channel (rich post).` means it worked. The token only ever goes to api.telegram.org.
 
@@ -27,18 +27,44 @@ Already cloned it? Run `git pull` inside the folder to get the latest files. You
 1. In @BotFather send `/newbot` and copy the token.
 2. Add the bot to the channel as an admin with permission to post messages.
 
+## Picture on top (optional)
+
+Put a direct link to a .jpg or .png in `config.env`:
+
+```sh
+IMAGE_URL='https://example.com/me.jpg'
+```
+
+Leave it empty and the post goes out without a picture. If your `config.env` is older and has no `IMAGE_URL` line, add one with `nano config.env`.
+
+- The link has to open without logging in, because Telegram fetches the picture itself.
+- A picture you upload to this repo works too: use `https://raw.githubusercontent.com/MrDarkNova/darknova-telegram-post/main/FILENAME`.
+- **rich:** the picture is the first block of the post.
+- **classic:** the picture is sent as a photo and the text becomes its caption. A caption can hold 1024 characters, and `classic.html` is a bit under that. If you make it longer, `send.sh` says so.
+
+## Buttons
+
+The three buttons under the post are in `buttons.json`. Each has a `text`, a `url` and a `style`:
+
+- `"primary"` is blue, `"success"` is green, `"danger"` is red.
+- Delete the `style` line and the button gets Telegram's default look.
+- Colours need a Telegram app from after February 2026 (Bot API 9.4). Older apps show plain buttons.
+
 ## Files
 
-- `send.sh` sends the post. The three buttons under it are set in `MARKUP` near the top.
+- `send.sh` sends the post.
 - `rich.html` is the rich post. `classic.html` is the classic post.
-- `make_post.py` writes `rich.html` for you: change the plain text at the top of it, run `python3 make_post.py` (on iSH: `apk add python3` first) and it turns the letters into the monospace style. You can also edit `rich.html` directly.
+- `buttons.json` holds the buttons and their colours.
+- `make_post.py` writes both html files for you: change the plain text at the top of it, run `python3 make_post.py` (on iSH: `apk add python3` first) and it turns the letters into the fancy styles. It overwrites `rich.html` and `classic.html`, so use either `make_post.py` or hand edits, not both.
 - `config.env.example` is copied to `config.env` on the first run. `config.env` holds the token and is never committed.
 
 ## Notes
 
 - Every run posts a new message. Delete the old one in Telegram before posting again.
 - Rich messages are new (Telegram Bot API 10.1, June 2026). Older Telegram apps may not show them properly. If Telegram refuses the rich post, `send.sh` prints what it said and points you to `sh send.sh classic`.
-- In `rich.html`, line breaks and indentation don't matter; they are squeezed out before sending. For a line break inside a paragraph use `<br/>`. Tags used: `<h1> <hr/> <table bordered> <caption> <tr> <th> <td> <details> <summary> <aside> <cite> <p> <footer> <tg-spoiler>`. `<`, `>` and `&` in text must be written as `&lt;`, `&gt;` and `&amp;`.
+- In `rich.html`, line breaks and indentation don't matter; they are squeezed out before sending. For a line break inside a paragraph use `<br/>`. Inside the terminal card (`<pre>`) write a line break as `&#10;` and a leading space as `&#32;`. `<`, `>` and `&` in text must be written as `&lt;`, `&gt;` and `&amp;`.
+- Tags used in `rich.html`: `<h1> <h3> <p> <pre> <table bordered> <tr> <th> <td> <details> <summary> <blockquote> <footer> <tg-spoiler>`, plus `<img>` for the picture.
 - Handles, e-mail addresses and hashtags are turned into links by Telegram, so keep them as normal letters.
 - `classic.html` allows `<b> <i> <u> <s> <code> <pre> <blockquote> <tg-spoiler> <a>`.
+- Premium (custom) emoji aren't possible here. Telegram lets bots use them only in private, group and supergroup chats, and only when the bot's owner has Premium, so the sparkle comes from Unicode letters and symbols instead.
 - If something fails, `send.sh` prints what Telegram said, with a hint.

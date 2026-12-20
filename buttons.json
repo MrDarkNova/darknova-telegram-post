@@ -1,0 +1,23 @@
+{
+  "inline_keyboard": [
+    [
+      {
+        "text": "ᴡᴇʙꜱɪᴛᴇ ↗",
+        "url": "https://www.mrdarknova.com",
+        "style": "primary"
+      },
+      {
+        "text": "ɢɪᴛʜᴜʙ ↗",
+        "url": "https://github.com/MrDarkNova",
+        "style": "success"
+      }
+    ],
+    [
+      {
+        "text": "ᴛᴇʟᴇɢʀᴀᴍ ↗",
+        "url": "https://t.me/nova_loves_lucy",
+        "style": "danger"
+      }
+    ]
+  ]
+}
