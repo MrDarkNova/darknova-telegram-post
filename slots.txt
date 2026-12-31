@@ -1,0 +1,17 @@
+# Premium emoji slots, one per line:  NAME | ordinary emoji | where it is used
+# The ordinary emoji shows when a slot has no Premium emoji set (or when you run: sh send.sh plain).
+# This order is the order you send your Premium emoji to the bot (see emoji_ids.sh).
+STAR|🌟|sparkle next to the name (used twice)
+DEV|💻|developer badge, and the languages line
+SEC|🔐|security badge
+AI|🧠|AI badge
+HACK|👾|hacker badge
+EDU|🎓|student badge
+PIN|📍|your location
+WEB|🌐|web column, and the website button
+CORE|🧩|core column
+SHIP|🚀|ship column
+MOVIE|🎬|the off-the-keyboard section
+CHAT|💬|the say-hi line, and the Telegram button
+MAIL|📩|the mail line
+GITHUB|🐙|the GitHub button

@@ -4,6 +4,9 @@
 Type plain text in the settings below. This script turns it into the fancy Unicode
 letters and writes both files next to it. You can also edit the .html files directly.
 
+Premium emoji: every em("NAME") below is a slot from slots.txt. send.sh swaps it for the Premium
+emoji ID saved in emoji.env, or for the ordinary emoji from slots.txt when there is none.
+
 Run it (needs python3; on iSH: apk add python3):
     python3 make_post.py
 """
@@ -26,11 +29,12 @@ TERMINAL = [
 ]
 
 LANGUAGES = ["JavaScript", "TypeScript", "Python", "Java"]
-STACK = [  # (column title, four items)
-    ("web", ["HTML", "CSS", "React", "Vite"]),
-    ("core", ["Node.js", "Express", "REST", "MongoDB"]),
-    ("ship", ["Git", "GitHub", "Vercel", "Render"]),
+STACK = [  # (column title, four items, Premium emoji slot)
+    ("web", ["HTML", "CSS", "React", "Vite"], "WEB"),
+    ("core", ["Node.js", "Express", "REST", "MongoDB"], "CORE"),
+    ("ship", ["Git", "GitHub", "Vercel", "Render"], "SHIP"),
 ]
+BADGES = ["DEV", "SEC", "AI", "HACK", "EDU"]   # the row of icons: developer, security, AI, hacker, student
 
 QUOTE = "Introvert by nature, so I do most of my talking through code."
 
@@ -42,7 +46,7 @@ FOLD_LINES = [
 ]
 FOLD_SPOILER = "Send me a movie recommendation and you'll make my day."
 
-CONTACTS = [("say hi", "@nova_loves_lucy"), ("mail", "contact@mrdarknova.indevs.in")]
+CONTACTS = [("say hi", "@nova_loves_lucy", "CHAT"), ("mail", "contact@mrdarknova.indevs.in", "MAIL")]
 HASHTAGS = "#about #darknova"
 
 # ---- the look (symbols are written as codes so this file stays plain ASCII) ---------------
@@ -53,6 +57,28 @@ FADE = "\u2591\u2592\u2593\u2588\u2593\u2592\u2591"        # light to dark and b
 ORNAMENT = f"{FADE} \u263e {FADE}"                         # fade, crescent moon, fade
 PROMPT_TOP, PROMPT_LOW = "\u250c\u2500\u2500[ ", "\u2514\u2500$ "   # terminal prompt corners
 TREE_MID, TREE_END = "\u251c\u2500", "\u2514\u2500"        # tree branches
+
+
+def load_slots():
+    """slots.txt: NAME|ordinary emoji|note. Returns {NAME: ordinary emoji}."""
+    slots = {}
+    for line in (HERE / "slots.txt").read_text(encoding="utf-8").splitlines():
+        if line.strip() and not line.startswith("#"):
+            name, ordinary, _note = line.split("|", 2)
+            slots[name] = ordinary
+    return slots
+
+
+SLOTS = load_slots()
+
+
+def em(name):
+    """A Premium emoji slot. The ordinary emoji inside is what shows without a Premium emoji."""
+    return f'<tg-emoji emoji-id="@{name}@">{SLOTS[name]}</tg-emoji>'
+
+
+def badges():
+    return " ".join(em(s) for s in BADGES)
 
 
 def _shift(s, caps, small, digits=None):
@@ -124,26 +150,27 @@ def pre_text_rich(lines):
 
 def build_rich():
     cols = len(STACK)
-    rows = max(len(items) for _, items in STACK)
+    rows = max(len(items) for _, items, _ in STACK)
     L = [
-        f"<h1>{STAR} {fraktur(NAME)} {STAR}</h1>",
-        f"<p>{small_caps(REAL_NAME)} {DOT} {small_caps(PLACE)}</p>",
+        f"<h1>{em('STAR')} {fraktur(NAME)} {em('STAR')}</h1>",
+        f"<p>{small_caps(REAL_NAME)} {DOT} {em('PIN')} {small_caps(PLACE)}</p>",
         f"<p>{ORNAMENT}</p>",
+        f"<p>{badges()}</p>",
         f'<pre><code class="language-bash">{pre_text_rich(terminal_lines())}</code></pre>',
         f"<h3>{label('stack')}</h3>",
         "<table bordered>",
-        "<tr>" + "".join(f"<th>{sans_bold(t.upper())}</th>" for t, _ in STACK) + "</tr>",
+        "<tr>" + "".join(f"<th>{em(slot)} {sans_bold(t.upper())}</th>" for t, _, slot in STACK) + "</tr>",
     ]
     for r in range(rows):
         L.append("<tr>" + "".join(f"<td>{mono(items[r]) if r < len(items) else ''}</td>"
-                                  for _, items in STACK) + "</tr>")
+                                  for _, items, _ in STACK) + "</tr>")
     langs = f" {DOT} ".join(mono(x) for x in LANGUAGES)
-    L += [f'<tr><td colspan="{cols}">{small_caps("languages")} {DOT} {langs}</td></tr>', "</table>"]
-    L.append(f"<details><summary>{label(FOLD_TITLE)}</summary>")
+    L += [f'<tr><td colspan="{cols}">{em("DEV")} {small_caps("languages")} {DOT} {langs}</td></tr>', "</table>"]
+    L.append(f"<details><summary>{em('MOVIE')} {label(FOLD_TITLE)}</summary>")
     L += [f"<p>{mono(esc(t))}</p>" for t in FOLD_LINES]
     L += [f"<p><tg-spoiler>{mono(esc(FOLD_SPOILER))}</tg-spoiler></p>", "</details>"]
     L.append(f"<blockquote>{esc(QUOTE)}</blockquote>")
-    L += [f"<p>{small_caps(lab)} {DOT} {esc(val)}</p>" for lab, val in CONTACTS]
+    L += [f"<p>{em(slot)} {small_caps(lab)} {DOT} {esc(val)}</p>" for lab, val, slot in CONTACTS]
     L.append(f"<footer>{esc(HASHTAGS)}</footer>")
     return "\n".join(L) + "\n"
 
@@ -151,9 +178,10 @@ def build_rich():
 def build_classic():
     chips = lambda items: " ".join(f"<code>{esc(x)}</code>" for x in items)
     L = [
-        f"{STAR} {fraktur(NAME)} {STAR}",
-        f"{small_caps(REAL_NAME)} {DOT} {small_caps(PLACE)}",
+        f"{em('STAR')} {fraktur(NAME)} {em('STAR')}",
+        f"{small_caps(REAL_NAME)} {DOT} {em('PIN')} {small_caps(PLACE)}",
         ORNAMENT,
+        badges(),
         "",
         '<pre><code class="language-bash">' + esc("\n".join(terminal_lines())) + "</code></pre>",
         "",
@@ -161,12 +189,12 @@ def build_classic():
         "",
         label("stack"),
     ]
-    for title, items in [("languages", LANGUAGES)] + STACK:
-        L += [f"{DOT} {small_caps(title)}", chips(items)]
-    fold = [label(FOLD_TITLE)] + [esc(t) for t in FOLD_LINES]
+    for title, items, slot in [("languages", LANGUAGES, "DEV")] + STACK:
+        L += [f"{em(slot)} {small_caps(title)}", chips(items)]
+    fold = [f"{em('MOVIE')} {label(FOLD_TITLE)}"] + [esc(t) for t in FOLD_LINES]
     fold.append(f"<tg-spoiler>{esc(FOLD_SPOILER)}</tg-spoiler>")
     L += ["", "<blockquote expandable>" + "\n".join(fold) + "</blockquote>", ""]
-    L += [f"{small_caps(lab)} {DOT} {esc(val)}" for lab, val in CONTACTS]
+    L += [f"{em(slot)} {small_caps(lab)} {DOT} {esc(val)}" for lab, val, slot in CONTACTS]
     L.append(esc(HASHTAGS))
     return "\n".join(L) + "\n"
 

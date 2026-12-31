@@ -2,3 +2,4 @@ config.env
 *~
 *.swp
 __pycache__/
+emoji.env

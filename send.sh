@@ -3,19 +3,35 @@
 #
 #   sh send.sh            sends the rich post    (rich.html: table, divider, collapsible section)
 #   sh send.sh classic    sends the classic post (classic.html: normal formatting)
+#   sh send.sh me         sends it to your own chat with the bot instead (a safe way to see it first)
+#   sh send.sh plain      leaves out your Premium emoji and uses ordinary emoji
 #
-# Both come with the coloured buttons from buttons.json.
+# The words can be combined, like:  sh send.sh classic me
+# Both posts come with the coloured buttons from buttons.json.
 # Put a picture link in IMAGE_URL (config.env) and the picture goes on top.
+# Premium emoji: run  sh emoji_ids.sh  once to save yours in emoji.env.
 set -eu
 cd "$(dirname "$0")"
 
-MODE="${1:-rich}"
-case "$MODE" in
-  rich|classic) ;;
-  *)
-    echo "Usage: sh send.sh [rich|classic]"
-    exit 1 ;;
-esac
+usage() {
+  echo "Usage: sh send.sh [rich|classic] [me] [plain]"
+  echo "  rich | classic   which version of the post (default: rich)"
+  echo "  me               send it to your own chat with the bot, to see how it looks first"
+  echo "  plain            use ordinary emoji instead of your Premium emoji"
+  exit 1
+}
+
+MODE=rich
+TARGET=channel
+PLAIN=0
+for arg in "$@"; do
+  case "$arg" in
+    rich|classic) MODE="$arg" ;;
+    me) TARGET=me ;;
+    plain) PLAIN=1 ;;
+    *) usage ;;
+  esac
+done
 
 if [ ! -f config.env ]; then
   cp config.env.example config.env
@@ -33,17 +49,31 @@ if [ -z "${TOKEN:-}" ]; then
   exit 1
 fi
 
-if [ -z "${CHAT:-}" ]; then
-  echo "CHAT is empty. Put your channel in config.env, like @mychannel"
-  exit 1
+# Your Premium emoji IDs (and your chat with the bot) live in emoji.env. It is made by emoji_ids.sh.
+if [ -f emoji.env ]; then
+  . ./emoji.env
 fi
 
-case "$CHAT" in
-  *CHANNEL_USERNAME*)
-    echo "CHAT still says CHANNEL_USERNAME. Put your channel there, like @mychannel:"
-    echo "  nano config.env"
-    exit 1 ;;
-esac
+if [ "$TARGET" = me ]; then
+  DEST="${ME_CHAT:-}"
+  if [ -z "$DEST" ]; then
+    echo "I don't know your chat with the bot yet. Open your bot in Telegram, send it any message,"
+    echo "then run:  sh emoji_ids.sh"
+    exit 1
+  fi
+else
+  if [ -z "${CHAT:-}" ]; then
+    echo "CHAT is empty. Put your channel in config.env, like @mychannel"
+    exit 1
+  fi
+  case "$CHAT" in
+    *CHANNEL_USERNAME*)
+      echo "CHAT still says CHANNEL_USERNAME. Put your channel there, like @mychannel:"
+      echo "  nano config.env"
+      exit 1 ;;
+  esac
+  DEST="$CHAT"
+fi
 
 # The picture is optional. Spaces at the two ends are cut off, then it has to look like a web link.
 IMAGE_URL=$(printf '%s' "${IMAGE_URL:-}" | sed -E -e 's/^[[:space:]]+//' -e 's/[[:space:]]+$//')
@@ -77,6 +107,11 @@ if [ ! -f buttons.json ]; then
   exit 1
 fi
 
+if [ ! -f slots.txt ]; then
+  echo "slots.txt is missing. Get the latest files with:  git pull"
+  exit 1
+fi
+
 API="${TELEGRAM_API:-https://api.telegram.org}"
 
 cannot_reach() {
@@ -101,38 +136,100 @@ json_escape() {
   sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
 }
 
+# Writes the sed script that fills in the Premium emoji. For every slot in slots.txt:
+#   - the slot has an ID in emoji.env: the placeholder @SLOT@ becomes that ID, in the post and on the buttons
+#   - the slot has no ID (or you said "plain"): the post keeps its ordinary emoji and the button icon is left out
+make_emoji_script() {
+  : > "$1"
+  while IFS='|' read -r slot ordinary note; do
+    case "$slot" in
+      ""|"#"*) continue ;;
+      *[!A-Z0-9_]*)
+        echo "slots.txt has a slot name I can't use: $slot (capital letters, digits and _ only)"
+        exit 1 ;;
+    esac
+    id=""
+    if [ "$PLAIN" = 0 ]; then
+      eval "id=\${ID_$slot:-}"
+    fi
+    case "$id" in
+      "") ;;
+      *[!0-9]*)
+        echo "ID_$slot in emoji.env isn't a number. Make emoji.env again with:  sh emoji_ids.sh"
+        exit 1 ;;
+    esac
+    if [ -n "$id" ]; then
+      printf '%s\n' \
+        "s/emoji-id=\"@$slot@\"/emoji-id=\"$id\"/g" \
+        "s/(\"icon_custom_emoji_id\"[[:space:]]*:[[:space:]]*)\"@$slot@\"/\\1\"$id\"/g" >> "$1"
+    else
+      printf '%s\n' \
+        "s/<tg-emoji emoji-id=\"@$slot@\">([^<]*)<\\/tg-emoji>/\\1/g" \
+        "s/\"icon_custom_emoji_id\"[[:space:]]*:[[:space:]]*\"@$slot@\"[[:space:]]*,[[:space:]]*//g" \
+        "s/,[[:space:]]*\"icon_custom_emoji_id\"[[:space:]]*:[[:space:]]*\"@$slot@\"//g" >> "$1"
+    fi
+  done < slots.txt
+}
+
+TMPD=$(mktemp -d) || { echo "Couldn't make a temporary folder."; exit 1; }
+trap 'rm -rf "$TMPD"' EXIT
+
+make_emoji_script "$TMPD/emoji.sed"
+sed -E -f "$TMPD/emoji.sed" "$FILE" > "$TMPD/post.html"
+sed -E -f "$TMPD/emoji.sed" buttons.json > "$TMPD/buttons.json"
+
+# A slot name that slots.txt doesn't list would reach Telegram as "@NAME@". Stop here instead.
+stray=$(cat "$TMPD/post.html" "$TMPD/buttons.json" | grep -o '"@[A-Za-z0-9_]*@"' | head -n 1 || true)
+if [ -n "$stray" ]; then
+  echo "Premium emoji slot $stray is used in $FILE or buttons.json, but slots.txt doesn't list it."
+  echo "Fix the name, or add it to slots.txt."
+  exit 1
+fi
+
+PREMIUM=0
+if grep -q '<tg-emoji emoji-id="[0-9]' "$TMPD/post.html" || grep -q '"icon_custom_emoji_id"' "$TMPD/buttons.json"; then
+  PREMIUM=1
+fi
+
 if [ "$MODE" = rich ]; then
-  html=$(tidy "$FILE")
+  html=$(tidy "$TMPD/post.html")
   if [ -n "$IMAGE_URL" ]; then
     src=$(printf '%s' "$IMAGE_URL" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g')
     html="<img src=\"$src\" alt=\"DarkNova\"/>$html"
   fi
   html=$(printf '%s' "$html" | json_escape)
   resp=$(curl -sS "$API/bot$TOKEN/sendRichMessage" \
-    --data-urlencode "chat_id=$CHAT" \
+    --data-urlencode "chat_id=$DEST" \
     --data-urlencode "rich_message={\"html\":\"$html\"}" \
-    --data-urlencode "reply_markup@buttons.json") || cannot_reach
+    --data-urlencode "reply_markup@$TMPD/buttons.json") || cannot_reach
 elif [ -n "$IMAGE_URL" ]; then
   resp=$(curl -sS "$API/bot$TOKEN/sendPhoto" \
-    --data-urlencode "chat_id=$CHAT" \
+    --data-urlencode "chat_id=$DEST" \
     --data-urlencode "photo=$IMAGE_URL" \
     -d parse_mode=HTML \
-    --data-urlencode "caption@$FILE" \
-    --data-urlencode "reply_markup@buttons.json") || cannot_reach
+    --data-urlencode "caption@$TMPD/post.html" \
+    --data-urlencode "reply_markup@$TMPD/buttons.json") || cannot_reach
 else
   resp=$(curl -sS "$API/bot$TOKEN/sendMessage" \
-    --data-urlencode "chat_id=$CHAT" \
+    --data-urlencode "chat_id=$DEST" \
     -d parse_mode=HTML \
-    --data-urlencode "text@$FILE" \
+    --data-urlencode "text@$TMPD/post.html" \
     --data-urlencode 'link_preview_options={"is_disabled":true}' \
-    --data-urlencode "reply_markup@buttons.json") || cannot_reach
+    --data-urlencode "reply_markup@$TMPD/buttons.json") || cannot_reach
 fi
 
 if printf '%s' "$resp" | grep -Eq '"ok"[[:space:]]*:[[:space:]]*true'; then
+  what="$MODE post"
   if [ -n "$IMAGE_URL" ]; then
-    echo "Posted to $CHAT ($MODE post, with picture)."
+    what="$what, with picture"
+  fi
+  if [ "$PREMIUM" = 1 ]; then
+    what="$what, with Premium emoji"
+  fi
+  if [ "$TARGET" = me ]; then
+    echo "Posted to your chat with the bot ($what)."
   else
-    echo "Posted to $CHAT ($MODE post)."
+    echo "Posted to $CHAT ($what)."
   fi
   exit 0
 fi
@@ -156,6 +253,8 @@ if [ -z "$hint" ]; then
       hint="check CHAT in config.env, and make sure the bot is an admin of that channel." ;;
     *"not a member"*|*"not enough rights"*|*"administrator rights"*)
       hint="add the bot to the channel as an admin who can post messages." ;;
+    *[Ee]moji*|*EMOJI*)
+      hint="Telegram didn't accept a Premium emoji here. Bots may only use them in chats with you and in groups, so a channel can refuse. See it in your own chat with:  sh send.sh me" ;;
     *"caption is too long"*)
       hint="the classic post is too long to sit under a picture (the limit is 1024 characters). Shorten classic.html, or leave IMAGE_URL empty." ;;
     *"reply keyboard"*|*"reply markup"*|*"inline keyboard"*|*reply_markup*|*BUTTON*|*[Bb]utton*)
@@ -166,6 +265,9 @@ if [ -z "$hint" ]; then
 fi
 if [ -n "$hint" ]; then
   echo "Hint: $hint"
+fi
+if [ "$PREMIUM" = 1 ]; then
+  echo "To post the same thing with ordinary emoji instead:  sh send.sh plain"
 fi
 if [ "$MODE" = rich ]; then
   echo "If Telegram won't take the rich post, the classic one works everywhere:  sh send.sh classic"

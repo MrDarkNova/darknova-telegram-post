@@ -1,6 +1,6 @@
 # Telegram about-me post
 
-Posts my about-me to my Telegram channel through my own bot: Unicode lettering, a terminal card, a stack table, a collapsible section, an optional picture on top and three coloured link buttons underneath. There are two versions:
+Posts my about-me to my Telegram channel through my own bot: Unicode lettering, Telegram Premium emoji, a terminal card, a stack table, a collapsible section, an optional picture on top and three coloured link buttons with Premium icons underneath. There are two versions:
 
 - **rich** (the default) is a Telegram rich message: big title, terminal card, bordered stack table, collapsible section and a quote.
 - **classic** is the same content in normal formatting: code chips, a quote, a spoiler. Use it if the rich one isn't accepted or doesn't show properly.
@@ -21,6 +21,19 @@ sh send.sh classic   # or: posts the classic version instead
 Already cloned it? Run `git pull` inside the folder to get the latest files. Your `config.env` is not touched. If git complains about local changes to the other files, `git checkout .` throws those changes away and then `git pull` works.
 
 `Posted to @channel (rich post).` means it worked. The token only ever goes to api.telegram.org.
+
+## Premium emoji (animated icons)
+
+The post and the buttons have 14 emoji slots (listed in `slots.txt`). With no setup they show ordinary emoji. To use your own Telegram Premium emoji:
+
+1. Open your bot in Telegram, tap Start, and send it **one message** holding 14 Premium emoji of your choice. `sh emoji_ids.sh` prints the slots, in order, so you know which emoji goes where.
+2. Run `sh emoji_ids.sh`. It reads the Premium emoji from your message and saves their IDs in `emoji.env` (not part of the repo). It also remembers your private chat with the bot.
+3. See the post first in your own chat: `sh send.sh me`.
+4. Post it to the channel: `sh send.sh`.
+
+`sh send.sh plain` posts the same thing with ordinary emoji. You can run `emoji_ids.sh` again any time to change your emoji.
+
+**Check this in your channel.** Telegram's documentation says bots may use Premium emoji in messages they send to private chats, groups and supergroups when the bot's owner has Premium. Channels aren't mentioned. So `sh send.sh me` shows the Premium look for sure, but a channel might show ordinary emoji or refuse the post (`send.sh` then says so and points to `me` and `plain`). A post you forward from your own chat to the channel is another way to try.
 
 ## One-time Telegram setup
 
@@ -48,15 +61,18 @@ The three buttons under the post are in `buttons.json`. Each has a `text`, a `ur
 
 - `"primary"` is blue, `"success"` is green, `"danger"` is red.
 - Delete the `style` line and the button gets Telegram's default look.
+- The `icon_custom_emoji_id` line holds the slot for the button's Premium icon (`@WEB@`, `@GITHUB@`, `@CHAT@`). `send.sh` swaps it for your emoji ID, or leaves the icon out when you have none. Keep that line.
 - Colours need a Telegram app from after February 2026 (Bot API 9.4). Older apps show plain buttons.
 
 ## Files
 
-- `send.sh` sends the post.
+- `send.sh` sends the post. `sh send.sh classic`, `sh send.sh me` and `sh send.sh plain` can be combined, like `sh send.sh classic me`.
+- `emoji_ids.sh` saves your Premium emoji IDs in `emoji.env`.
+- `slots.txt` lists the emoji slots, in the order you send your emoji to the bot, with the ordinary emoji for each.
 - `rich.html` is the rich post. `classic.html` is the classic post.
 - `buttons.json` holds the buttons and their colours.
-- `make_post.py` writes both html files for you: change the plain text at the top of it, run `python3 make_post.py` (on iSH: `apk add python3` first) and it turns the letters into the fancy styles. It overwrites `rich.html` and `classic.html`, so use either `make_post.py` or hand edits, not both.
-- `config.env.example` is copied to `config.env` on the first run. `config.env` holds the token and is never committed.
+- `make_post.py` writes both html files for you: change the plain text at the top of it (`em("NAME")` puts in a Premium emoji slot), run `python3 make_post.py` (on iSH: `apk add python3` first) and it turns the letters into the fancy styles. It overwrites `rich.html` and `classic.html`, so use either `make_post.py` or hand edits, not both.
+- `config.env.example` is copied to `config.env` on the first run. `config.env` holds the token and is never committed. `emoji.env` holds your emoji IDs and isn't committed either.
 
 ## Notes
 
@@ -66,5 +82,6 @@ The three buttons under the post are in `buttons.json`. Each has a `text`, a `ur
 - Tags used in `rich.html`: `<h1> <h3> <p> <pre> <table bordered> <tr> <th> <td> <details> <summary> <blockquote> <footer> <tg-spoiler>`, plus `<img>` for the picture.
 - Handles, e-mail addresses and hashtags are turned into links by Telegram, so keep them as normal letters.
 - `classic.html` allows `<b> <i> <u> <s> <code> <pre> <blockquote> <tg-spoiler> <a>`.
-- Premium (custom) emoji aren't possible here. Telegram lets bots use them only in private, group and supergroup chats, and only when the bot's owner has Premium, so the sparkle comes from Unicode letters and symbols instead.
+- Premium emoji in a post are written `<tg-emoji emoji-id="@STAR@">🌟</tg-emoji>` in the html files: the slot name between the `@` signs becomes the emoji ID when sending, and the emoji inside the tag is what shows if the viewer can't see Premium emoji (also in notifications). Premium emoji can't go inside the terminal card or other code blocks.
+- A slot name in `rich.html`, `classic.html` or `buttons.json` has to be listed in `slots.txt`, or `send.sh` stops before sending.
 - If something fails, `send.sh` prints what Telegram said, with a hint.
