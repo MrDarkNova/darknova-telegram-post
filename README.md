@@ -24,16 +24,16 @@ Already cloned it? Run `git pull` inside the folder to get the latest files. You
 
 ## Premium emoji (animated icons)
 
-The post and the buttons have 14 emoji slots (listed in `slots.txt`). With no setup they show ordinary emoji. To use your own Telegram Premium emoji:
+The post and the buttons have 14 emoji slots (listed in `slots.txt`). To use your own Telegram Premium emoji:
 
-1. Open your bot in Telegram, tap Start, and send it **one message** holding 14 Premium emoji of your choice. `sh emoji_ids.sh` prints the slots, in order, so you know which emoji goes where.
-2. Run `sh emoji_ids.sh`. It reads the Premium emoji from your message and saves their IDs in `emoji.env` (not part of the repo). It also remembers your private chat with the bot.
-3. See the post first in your own chat: `sh send.sh me`.
-4. Post it to the channel: `sh send.sh`.
+1. Open your bot in Telegram and send it **one message** with Premium emoji. Any you like: send 14 in the order `slots.txt` lists and each lands in its own slot, or send a few and they repeat.
+2. Run `sh send.sh`. The first time, it finds your emoji in that message, saves their IDs in `emoji.env` (not part of the repo) and posts with them. Until you've sent the message, it tells you so and posts nothing.
 
-`sh send.sh plain` posts the same thing with ordinary emoji. You can run `emoji_ids.sh` again any time to change your emoji.
+- `sh send.sh me` sends the post to your own chat with the bot instead, to see it first.
+- `sh send.sh plain` posts with ordinary emoji and never looks for Premium ones.
+- To change your emoji later, send the bot a new message and run `sh emoji_ids.sh`. It prints the slot order and waits for you.
 
-**Check this in your channel.** Telegram's documentation says bots may use Premium emoji in messages they send to private chats, groups and supergroups when the bot's owner has Premium. Channels aren't mentioned. So `sh send.sh me` shows the Premium look for sure, but a channel might show ordinary emoji or refuse the post (`send.sh` then says so and points to `me` and `plain`). A post you forward from your own chat to the channel is another way to try.
+**Channels.** Telegram's documentation says bots may use Premium emoji in messages they send to private chats, groups and supergroups when the bot's owner has Premium. Channels aren't mentioned. If a chat refuses them, `send.sh` posts the same thing with ordinary emoji and says so, and `sh send.sh me` shows the Premium look in your own chat. If a channel quietly shows ordinary emoji with no error, forwarding the message from your own chat to the channel is another way to try.
 
 ## One-time Telegram setup
 
@@ -67,7 +67,7 @@ The three buttons under the post are in `buttons.json`. Each has a `text`, a `ur
 ## Files
 
 - `send.sh` sends the post. `sh send.sh classic`, `sh send.sh me` and `sh send.sh plain` can be combined, like `sh send.sh classic me`.
-- `emoji_ids.sh` saves your Premium emoji IDs in `emoji.env`.
+- `emoji_ids.sh` saves your Premium emoji IDs in `emoji.env`. `send.sh` runs it by itself the first time.
 - `slots.txt` lists the emoji slots, in the order you send your emoji to the bot, with the ordinary emoji for each.
 - `rich.html` is the rich post. `classic.html` is the classic post.
 - `buttons.json` holds the buttons and their colours.
